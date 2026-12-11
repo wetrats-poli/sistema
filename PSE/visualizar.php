@@ -41,6 +41,7 @@
                             <h1>PSE</h1>
                         </div>
                     </div>
+                    <?php if($_SESSION['NIVEL'] == 2) echo '<a href="./exportar.php" class="btn btn-primary" style="margin-left:15px;">Exportar para Excel</a>'; ?>
                 </div>
             </div>
             <div class="row">

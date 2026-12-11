@@ -122,6 +122,12 @@
             <button type="button" class="btn-primary" onclick="window.location.href=\'../preparacao_fisica/gerenciar_grupos.php\'" style="margin-left:60px;">Preparação Física</button>
         </div>';
 
+        // Atletas e DMs: acesso à PSE todos os dias, para responder ou corrigir treinos anteriores
+        if ($nivel_usuario != 2) echo '
+        <div class="row" style="margin-left:30px; margin-top:10px;">
+            <button type="button" class="btn-primary" onclick="window.location.href=\'../PSE/\'">Minhas PSEs</button>
+        </div>';
+
 
         
 //exibição do treino do dia
