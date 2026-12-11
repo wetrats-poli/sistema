@@ -1,53 +1,61 @@
 <?php
+    // Salva a PSE do atleta logado para um treino (do dia ou de dias anteriores).
+    // Se ele já respondeu aquele treino, a resposta é atualizada em vez de duplicada.
     session_start();
 
+    if(!isset($_SESSION['ID'])){
+        session_destroy();
+        header("Location: ../index.php"); exit;
+    }
+
     date_default_timezone_set('America/Sao_Paulo');
-    $hoje=date($_POST['data_treino']);
+    $hoje = date('Y-m-d');
 
     include '../preparacao_fisica/prog_semanas.php';
-    $semana = acha_semana($hoje);
-
-    if(date('l', strtotime($hoje)) == "Monday"){
-        $dia_semana = 1;
-    }elseif (date('l', strtotime($hoje)) == "Tuesday") {
-        $dia_semana = 2;
-    }elseif (date('l', strtotime($hoje)) == "Wednesday") {
-        $dia_semana = 3;
-    }elseif (date('l', strtotime($hoje)) == "Thursday") {
-        $dia_semana = 4;
-    }elseif (date('l', strtotime($hoje)) == "Friday") {
-        $dia_semana = 5;
-    }elseif (date('l', strtotime($hoje)) == "Saturday") {
-        $dia_semana = 6;
-    }elseif (date('l', strtotime($hoje)) == "Sunday") {
-        $dia_semana = 7;
-    }
-
-
     require_once '../db_con.php';
-    
-    $sql = "SELECT id FROM treinos WHERE data='".$_POST["data_treino"]."'";
-    $id_treino = mysqli_fetch_assoc(mysqli_query($con, $sql));
+    require_once 'comum.php';
 
-    $ses = (int)$_POST['ses'];
-    $descs = (int)$_POST['descs'];
+    $id_atleta = (int)$_SESSION['ID'];
+    $id_treino = isset($_POST['id_treino']) ? (int)$_POST['id_treino'] : 0;
 
-    if($descs != 0){
-        $ratio = $ses / $descs;
+    // O treino precisa existir, ser da temporada atual e não ser no futuro
+    $sql = "SELECT id, data FROM treinos WHERE id=".$id_treino." AND id>=".PSE_PRIMEIRO_TREINO." AND data<='".$hoje."'";
+    $treino = mysqli_fetch_assoc(mysqli_query($con, $sql));
+    if(!$treino){
+        $_SESSION['ALERTA'] = "Treino inválido. Escolha um treino da lista.";
+        header('Location: ./'); exit;
     }
-    else{
-        $ratio = 0;
+
+    $ses = isset($_POST['ses']) ? (int)$_POST['ses'] : -1;
+    $descs = (isset($_POST['descs']) && $_POST['descs'] !== '') ? (int)$_POST['descs'] : 0;
+    if($ses < 0 || $ses > 10 || $descs < 0 || $descs > 10){
+        $_SESSION['ALERTA'] = "As notas de PSE devem estar entre 0 e 10.";
+        header('Location: ./?treino='.$id_treino); exit;
     }
 
-    $sql2 = "INSERT INTO pse_2024 (id_atleta, id_treino, ses, descs, ratio, dia_semana, semana) VALUES (".$_SESSION['ID'].", ".$id_treino['id'].", ".$ses.", ".$descs.", ".$ratio.", ".$dia_semana.", ".$semana.")";
+    $ratio = $descs != 0 ? $ses / $descs : 0;
+
+    $data = $treino['data'];
+    $dia_semana = (int)date('N', strtotime($data)); // 1 = segunda ... 7 = domingo
+    $semana = @acha_semana($data);
+    if(!$semana) $semana = 0;
+
+    $sql_existe = "SELECT COUNT(*) AS n FROM pse_2024 WHERE id_atleta=".$id_atleta." AND id_treino=".$id_treino;
+    $existe = mysqli_fetch_assoc(mysqli_query($con, $sql_existe));
+
+    $atualizar = $existe && $existe['n'] > 0;
+    if($atualizar){
+        $sql2 = "UPDATE pse_2024 SET ses=".$ses.", descs=".$descs.", ratio=".$ratio.", dia_semana=".$dia_semana.", semana=".$semana
+              ." WHERE id_atleta=".$id_atleta." AND id_treino=".$id_treino;
+    } else {
+        $sql2 = "INSERT INTO pse_2024 (id_atleta, id_treino, ses, descs, ratio, dia_semana, semana) VALUES ("
+              .$id_atleta.", ".$id_treino.", ".$ses.", ".$descs.", ".$ratio.", ".$dia_semana.", ".$semana.")";
+    }
+
     if(!mysqli_query($con, $sql2)){
         $_SESSION['ALERTA'] = "Erro ao enviar PSE! Por favor, verifique sua conexão e envie novamente.";
-    }
-    else{
-        $_SESSION['MSG'] = "PSE Respondida com Sucesso!";
+    } else {
+        $_SESSION['MSG'] = "PSE do treino de ".date('d/m/Y', strtotime($data)).($atualizar ? " atualizada" : " registrada")." com sucesso!";
     }
 
-    
-    header('Location: ../perfil/');
-
-?>
+    header('Location: ./?treino='.$id_treino);
