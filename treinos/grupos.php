@@ -42,6 +42,7 @@ function grupo2_preenchido($foto_existente = ''){
     foreach (array('A1', 'A2', 'A3', 'AN', 'FO') as $z) {
         if ((int)$_POST[$z.'_g2'] > 0) return true;
     }
+    if (metragem_tecnica_preenchida('_g2')) return true;
     if (isset($_FILES['foto_g2']) && strlen($_FILES['foto_g2']['name']) > 0) return true;
     return strlen($foto_existente) > 3;
 }
@@ -65,6 +66,71 @@ function garante_tabela_grupo2($con){
         PRIMARY KEY (`id`),
         UNIQUE KEY `uq_treino` (`id_treino`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+// Metragem por tipo de nado/material (tabela treinos_metragem_tecnica, uma linha por treino e grupo).
+// Chave = coluna do banco e sufixo do campo do formulário; valor = rótulo mostrado na tela.
+function campos_metragem_tecnica(){
+    return array('crawl' => 'Crawl', 'estilo' => 'Estilo', 'livre' => 'Livre', 'braco' => 'Braço',
+                 'perna' => 'Perna', 'pqd' => 'PQD', 'pp' => 'PP', 'palmar' => 'Palmar');
+}
+
+// Cria a tabela das metragens por tipo se ela ainda não existir (mesmo script de sql/2026-12-treinos_metragem_tecnica.sql).
+function garante_tabela_metragem_tecnica($con){
+    return consulta_segura($con, "CREATE TABLE IF NOT EXISTS `treinos_metragem_tecnica` (
+        `id` INT NOT NULL AUTO_INCREMENT,
+        `id_treino` INT NOT NULL,
+        `grupo` TINYINT NOT NULL DEFAULT 1,
+        `crawl` INT NOT NULL DEFAULT 0,
+        `estilo` INT NOT NULL DEFAULT 0,
+        `livre` INT NOT NULL DEFAULT 0,
+        `braco` INT NOT NULL DEFAULT 0,
+        `perna` INT NOT NULL DEFAULT 0,
+        `pqd` INT NOT NULL DEFAULT 0,
+        `pp` INT NOT NULL DEFAULT 0,
+        `palmar` INT NOT NULL DEFAULT 0,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uq_treino_grupo` (`id_treino`, `grupo`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+// Carrega as metragens por tipo de um treino/grupo. Retorna array (chaves de campos_metragem_tecnica) ou null.
+function carrega_metragem_tecnica($con, $id_treino, $grupo){
+    $res = consulta_segura($con, "SELECT * FROM treinos_metragem_tecnica WHERE id_treino=".(int)$id_treino." AND grupo=".(int)$grupo);
+    if (!$res) return null;
+    $row = mysqli_fetch_assoc($res);
+    return $row ? $row : null;
+}
+
+// Diz se algum campo de metragem por tipo do grupo ($sufixo "" ou "_g2") foi preenchido com valor maior que zero.
+function metragem_tecnica_preenchida($sufixo){
+    foreach (campos_metragem_tecnica() as $campo => $nome) {
+        if (isset($_POST['mt_'.$campo.$sufixo]) && (int)$_POST['mt_'.$campo.$sufixo] > 0) return true;
+    }
+    return false;
+}
+
+// Grava (insere ou atualiza) as metragens por tipo enviadas no formulário. Retorna true se deu certo.
+function salva_metragem_tecnica($con, $id_treino, $grupo, $sufixo){
+    garante_tabela_metragem_tecnica($con);
+    $campos = array_keys(campos_metragem_tecnica());
+    $valores = array();
+    foreach ($campos as $campo) {
+        $valores[] = isset($_POST['mt_'.$campo.$sufixo]) ? max(0, (int)$_POST['mt_'.$campo.$sufixo]) : 0;
+    }
+    $atualiza = array();
+    foreach ($campos as $campo) $atualiza[] = $campo."=VALUES(".$campo.")";
+    $sql = "INSERT INTO treinos_metragem_tecnica (id_treino, grupo, ".implode(', ', $campos).")
+            VALUES (".(int)$id_treino.", ".(int)$grupo.", ".implode(', ', $valores).")
+            ON DUPLICATE KEY UPDATE ".implode(', ', $atualiza);
+    return consulta_segura($con, $sql) ? true : false;
+}
+
+// Apaga as metragens por tipo de um treino (de um grupo só, ou dos dois se $grupo for null).
+function apaga_metragem_tecnica($con, $id_treino, $grupo = null){
+    $sql = "DELETE FROM treinos_metragem_tecnica WHERE id_treino=".(int)$id_treino;
+    if ($grupo !== null) $sql .= " AND grupo=".(int)$grupo;
+    return consulta_segura($con, $sql);
 }
 
 // Grava (insere ou atualiza) o treino do Grupo 2. Retorna true se deu certo.
@@ -103,7 +169,8 @@ function salva_grupo2($con, $id_treino, $data){
 // Desenha o bloco de campos de um treino.
 // $sufixo: "" para o Grupo 1 e "_g2" para o Grupo 2 (vai no final do name de cada campo).
 // $v: valores atuais (chaves: treino, serie_controle, tipo, total, A1, A2, A3, AN, FO).
-function bloco_treino_grupo($sufixo, $titulo, $v = array(), $obrigatorio = true){
+// $tecnica: false esconde a metragem por tipo (Crawl, Estilo...); um array (pode ser vazio) mostra os campos com esses valores.
+function bloco_treino_grupo($sufixo, $titulo, $v = array(), $obrigatorio = true, $tecnica = false){
     $req = $obrigatorio ? 'required' : '';
     $val = function($k, $padrao = '') use ($v){
         return isset($v[$k]) && $v[$k] !== '' ? htmlspecialchars($v[$k]) : $padrao;
@@ -135,6 +202,19 @@ function bloco_treino_grupo($sufixo, $titulo, $v = array(), $obrigatorio = true)
 
                 <label for="total<?php echo $sufixo ?>"><b>Metragem total:</b></label>
                 <input class="form-control" type="number" placeholder="Metragem..." name="total<?php echo $sufixo ?>" value="<?php echo $val('total') ?>" <?php echo $req ?>>
+
+          <?php if (is_array($tecnica)) { ?>
+          <div style="padding-top:15px;"><b>Metragem por tipo:</b></div>
+          <div class="row form-group">
+          <?php foreach (campos_metragem_tecnica() as $campo => $nome) {
+              $valor = isset($tecnica[$campo]) ? (int)$tecnica[$campo] : 0; ?>
+              <div class="col-3">
+                <label for="mt_<?php echo $campo.$sufixo ?>"><b><?php echo $nome ?>:</b></label>
+                <input class="form-control" type="number" min="0" placeholder="<?php echo $nome ?>..." name="mt_<?php echo $campo.$sufixo ?>" id="mt_<?php echo $campo.$sufixo ?>" value="<?php echo $valor ?>">
+              </div>
+          <?php } ?>
+          </div>
+          <?php } ?>
         </div>
         </div>
 

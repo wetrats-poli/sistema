@@ -63,6 +63,9 @@ if(isset($_GET['id'])) {
 
 //treino opcional do Grupo 2 (o treinador das 17h não tem)
 $g2 = (isset($id_treino) && $id_usuario != 81) ? carrega_grupo2($con, $id_treino) : null;
+//metragem por tipo (Crawl, Estilo...) de cada grupo (o treinador das 17h não tem)
+$mt1 = (isset($id_treino) && $id_usuario != 81) ? carrega_metragem_tecnica($con, $id_treino, 1) : null;
+$mt2 = (isset($id_treino) && $id_usuario != 81) ? carrega_metragem_tecnica($con, $id_treino, 2) : null;
 
 if ($nivel_usuario!="2" and $nivel_usuario!="3"){
     $_SESSION['ALERTA']="Acesso não permitido!"; 
@@ -112,14 +115,15 @@ if ($nivel_usuario!="2" and $nivel_usuario!="3"){
 
         <?php
         bloco_treino_grupo('', 'Grupo 1', array('treino' => $treino, 'serie_controle' => $serie, 'tipo' => $tipo, 'total' => $total,
-                           'A1' => $A1, 'A2' => $A2, 'A3' => $A3, 'AN' => $AN, 'FO' => $FO), true);
+                           'A1' => $A1, 'A2' => $A2, 'A3' => $A3, 'AN' => $AN, 'FO' => $FO), true,
+                           $id_usuario != 81 ? ($mt1 ? $mt1 : array()) : false);
         // O treinador das 17h usa outra tabela e não tem Grupo 2
         if ($id_usuario != 81) {
         ?>
         <hr style="border-top:4px solid #0f0f36; margin-top:30px;">
         <p>Opcional: preencha apenas se houver um segundo treino neste dia.</p>
         <?php
-        bloco_treino_grupo('_g2', 'Grupo 2', $g2 ? $g2 : array('A1' => 0, 'A2' => 0, 'A3' => 0, 'AN' => 0, 'FO' => 0), false);
+        bloco_treino_grupo('_g2', 'Grupo 2', $g2 ? $g2 : array('A1' => 0, 'A2' => 0, 'A3' => 0, 'AN' => 0, 'FO' => 0), false, $mt2 ? $mt2 : array());
         if ($g2) {
             if (strlen($g2['nome_foto']) > 3) echo '<p>Foto atual do Grupo 2: <a href="../common/uploads/treinos/'.htmlspecialchars($g2['nome_foto']).'"><u>Visualizar</u></a> (enviar uma nova foto substitui a atual)</p>';
             echo '<div class="form-group"><label><input type="checkbox" name="remover_g2" value="1"> <b>Remover o treino do Grupo 2</b></label></div>';
@@ -195,12 +199,30 @@ if (isset($_POST['editar_treino'])){
       if($_SESSION['ID']!=81){
         $id_edit = (int)$_SESSION['id_treino'];
         $g2_atual = carrega_grupo2($con, $id_edit);
+        //metragem por tipo do Grupo 1: grava o que veio (zerar tudo apaga a linha)
+        if (metragem_tecnica_preenchida('')){
+          if (!salva_metragem_tecnica($con, $id_edit, 1, '')){
+            $_SESSION['ALERTA'] = "O treino foi salvo, mas não foi possível salvar a metragem por tipo do Grupo 1. Contate o DM.";
+          }
+        }
+        else {
+          apaga_metragem_tecnica($con, $id_edit, 1);
+        }
         if (isset($_POST['remover_g2'])){
           if ($g2_atual) consulta_segura($con, "DELETE FROM treinos_grupo2 WHERE id_treino=".$id_edit);
+          apaga_metragem_tecnica($con, $id_edit, 2);
         }
         elseif (grupo2_preenchido($g2_atual ? $g2_atual['nome_foto'] : '')){
           if (!salva_grupo2($con, $id_edit, $data)){
             $_SESSION['ALERTA'] = "O treino do Grupo 1 foi salvo, mas não foi possível salvar o do Grupo 2. Contate o DM.";
+          }
+          elseif (metragem_tecnica_preenchida('_g2')){
+            if (!salva_metragem_tecnica($con, $id_edit, 2, '_g2')){
+              $_SESSION['ALERTA'] = "O treino foi salvo, mas não foi possível salvar a metragem por tipo do Grupo 2. Contate o DM.";
+            }
+          }
+          else {
+            apaga_metragem_tecnica($con, $id_edit, 2);
           }
         }
       }
