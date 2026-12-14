@@ -71,14 +71,15 @@ if ($nivel_usuario!='2'){
         </div>
 
         <?php
-        bloco_treino_grupo('', 'Grupo 1', array('A1' => 0, 'A2' => 0, 'A3' => 0, 'AN' => 0, 'FO' => 0), true);
+        // A metragem por tipo (Crawl, Estilo...) só existe para a tabela treinos; o treinador das 17h não tem
+        bloco_treino_grupo('', 'Grupo 1', array('A1' => 0, 'A2' => 0, 'A3' => 0, 'AN' => 0, 'FO' => 0), true, $id_usuario != 81 ? array() : false);
         // O treinador das 17h usa outra tabela e não tem Grupo 2
         if ($id_usuario != 81) {
         ?>
         <hr style="border-top:4px solid #0f0f36; margin-top:30px;">
         <p>Opcional: preencha apenas se houver um segundo treino neste dia.</p>
         <?php
-        bloco_treino_grupo('_g2', 'Grupo 2', array('A1' => 0, 'A2' => 0, 'A3' => 0, 'AN' => 0, 'FO' => 0), false);
+        bloco_treino_grupo('_g2', 'Grupo 2', array('A1' => 0, 'A2' => 0, 'A3' => 0, 'AN' => 0, 'FO' => 0), false, array());
         }
         ?>
       </div>                 
@@ -178,10 +179,19 @@ if ($_POST){
         $pse_query = mysqli_query($con, $sql3);
       }
       $_SESSION['MSG'] = "Treino do dia ".date_format(date_create($data),"d/m/Y")." incluído com sucesso." ;
+      //metragem por tipo (Crawl, Estilo...) do Grupo 1
+      if($_SESSION['ID']!=81 && metragem_tecnica_preenchida('')){
+        if (!salva_metragem_tecnica($con, $id_novo, 1, '')){
+          $_SESSION['ALERTA'] = "O treino foi salvo, mas não foi possível salvar a metragem por tipo do Grupo 1. Contate o DM.";
+        }
+      }
       //treino opcional do Grupo 2
       if($_SESSION['ID']!=81 && grupo2_preenchido()){
         if (!salva_grupo2($con, $id_novo, $data)){
           $_SESSION['ALERTA'] = "O treino do Grupo 1 foi salvo, mas não foi possível salvar o do Grupo 2. Contate o DM.";
+        }
+        elseif (metragem_tecnica_preenchida('_g2') && !salva_metragem_tecnica($con, $id_novo, 2, '_g2')){
+          $_SESSION['ALERTA'] = "O treino foi salvo, mas não foi possível salvar a metragem por tipo do Grupo 2. Contate o DM.";
         }
       }
       echo "<div id='meta'><meta http-equiv='refresh' content='1'></div>";
