@@ -57,7 +57,7 @@
           <div class="col-md-3">
             <label><b>Sexo:</b></label><br>
             <div class="custom-control custom-radio custom-control-inline">
-              <input class="custom-control-input" type="radio" name="sexo" id="s1" value="M"> 
+              <input class="custom-control-input" type="radio" name="sexo" id="s1" value="M" required> 
               <label for="s1" class="custom-control-label" style="padding-left:10px;">Masculino</label> 
             </div>
             <div class="custom-control custom-radio custom-control-inline">
@@ -149,23 +149,31 @@
 <?php
 
 if ($_POST){
-  //$nome = $_POST['nome'];
-  $sexo = $_POST['sexo'];
-  
-  //$apelido = $_POST['apelido'];
-  $email = strtolower(trim($_POST['email']));
+  require_once '../db_con.php';
+  $nome = mysqli_real_escape_string($con, trim($_POST['nome'] ?? ''));
+  $apelido = mysqli_real_escape_string($con, trim($_POST['apelido'] ?? ''));
+  $sexo = $_POST['sexo'] ?? '';
+  $nivel = $_POST['nivel'] ?? '';
+  $email = mysqli_real_escape_string($con, strtolower(trim($_POST['email'])));
   $senha = $_POST['senha'];
-  if ($senha !== $_POST['confirma_senha']) {
-    $_SESSION['ALERTA'] = "Senha e confirmação de senha diferentes!" ;
+
+  $erro = "";
+  if ($senha !== $_POST['confirma_senha']) $erro = "Senha e confirmação de senha diferentes!";
+  else if (!in_array($sexo, ['M', 'F'], true)) $erro = "Selecione o sexo do usuário.";
+  else if (!in_array($nivel, ['1', '2', '3'], true)) $erro = "Nível de acesso inválido.";
+  else {
+    $existe = mysqli_query($con, "SELECT id FROM usuarios WHERE LOWER(TRIM(email)) = '$email'");
+    if ($existe && mysqli_num_rows($existe) > 0) $erro = "Já existe um usuário com este email.";
+  }
+
+  if ($erro !== "") {
+    $_SESSION['ALERTA'] = $erro;
     echo "<div id='meta'><meta http-equiv='refresh' content='1'></div>";
     echo "<script>$(window).on('load', function(){ $('#meta').empty(); $(window.document.location).attr('href', './');});</script>";
-    //header("Location: ./index.php"); exit;
   } else {
   //hash de senha
   $hash = password_hash($senha, PASSWORD_DEFAULT);
-  $nivel = $_POST['nivel'];
-  require_once '../db_con.php';
-  $sql = "INSERT INTO usuarios (email,sexo,senha,nivel,ativo,perfil) VALUES ("."'$email'".","."'$sexo'".","."'$hash'".","."'$nivel'".", '1', 0)";
+  $sql = "INSERT INTO usuarios (nome,apelido,email,sexo,senha,nivel,ativo,perfil) VALUES ('$nome','$apelido','$email','$sexo','$hash','$nivel', '1', 0)";
   $query = mysqli_query($con,$sql);
   if ($query) {
       $_SESSION['MSG'] = "Usuário criado com sucesso!" ;
