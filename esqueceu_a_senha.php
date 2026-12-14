@@ -69,17 +69,20 @@
 
 
 if (isset($_POST['email'])){
-  $email = $_POST['email'];
 // Conexão com o servidor MySQL
   require_once './db_con.php';
+  $email = mysqli_real_escape_string($con, strtolower(trim($_POST['email'])));
   
   // Validação do usuário
-  $sql =  "SELECT apelido FROM usuarios WHERE email= '$email' " ;
+  $sql =  "SELECT id, apelido FROM usuarios WHERE LOWER(TRIM(email)) = '$email' " ;
   $res = mysqli_query($con, $sql);
+  $achou = false;
+  $apelido = "";
   while ($f = mysqli_fetch_array($res)){
+    $achou = true;
     $apelido = $f['apelido'];
   }
-  if ($apelido==""){
+  if (!$achou){
       $_SESSION['ALERTA'] = "Email inválido." ;
       echo "<div id='meta'><meta http-equiv='refresh' content='1'></div>";
       echo "<script>$(window).on('load', function(){ $('#meta').empty(); $(window.document.location).attr('href', './esqueceu_a_senha.php');});</script>";
@@ -91,7 +94,7 @@ if (isset($_POST['email'])){
     $hash = password_hash($nova_senha,PASSWORD_DEFAULT);
 
     //redefinição da senha
-    $sql= "UPDATE usuarios SET senha ="."'$hash'"."WHERE email="."'$email'" ;
+    $sql= "UPDATE usuarios SET senha ="."'$hash'"."WHERE LOWER(TRIM(email))="."'$email'" ;
     if (!mysqli_query($con, $sql)) {
         $_SESSION['ALERTA'] .= mysqli_error($con);
     }
