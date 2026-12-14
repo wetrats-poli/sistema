@@ -153,14 +153,14 @@ if ($_POST){
   $sexo = $_POST['sexo'];
   
   //$apelido = $_POST['apelido'];
-  $email = $_POST['email'];
+  $email = strtolower(trim($_POST['email']));
   $senha = $_POST['senha'];
-  if ($senha!= $_POST['confirma_senha']) {
+  if ($senha !== $_POST['confirma_senha']) {
     $_SESSION['ALERTA'] = "Senha e confirmação de senha diferentes!" ;
     echo "<div id='meta'><meta http-equiv='refresh' content='1'></div>";
     echo "<script>$(window).on('load', function(){ $('#meta').empty(); $(window.document.location).attr('href', './');});</script>";
     //header("Location: ./index.php"); exit;
-  }
+  } else {
   //hash de senha
   $hash = password_hash($senha, PASSWORD_DEFAULT);
   $nivel = $_POST['nivel'];
@@ -181,5 +181,6 @@ if ($_POST){
     echo "<script>$(window).on('load', function(){ $('#meta').empty(); $(window.document.location).attr('href', './');});</script>";
     //header("Location: ./index.php"); exit;
     }
+  }
   }
 ?>
