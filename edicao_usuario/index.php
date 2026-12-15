@@ -266,7 +266,7 @@ if ($_POST){
     $nome = $_POST['nome'];
     $apelido = $_POST['apelido'];
     $aniversario = $_POST['aniversario'];
-    $email = $_POST['email'];
+    $email = strtolower(trim($_POST['email']));
     $celular = $_POST['celular'];
     $RG = $_POST['RG'];
     $NUSP = $_POST['NUSP'];

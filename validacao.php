@@ -9,11 +9,11 @@
 
   // Conexão com o servidor MySQL
   require_once './db_con.php';
-  $email = $_POST['email'];
+  $email = mysqli_real_escape_string($con, trim($_POST['email']));
   $senha = $_POST['senha'];
 
   // Validação do usuário
-  $sql =  "SELECT id, nome, sexo, apelido, email, senha, nivel , perfil FROM `usuarios` WHERE email='$email' ";
+  $sql =  "SELECT id, nome, sexo, apelido, email, senha, nivel , perfil FROM `usuarios` WHERE LOWER(TRIM(email))=LOWER('$email') ";
   $res = mysqli_query($con, $sql);
   $achou = False ;
   
@@ -36,7 +36,7 @@
                 $_SESSION['MSG'] = "Bem-vindo! Neste primeiro acesso, por favor complete o seu perfil!";
                 header("Location: ./edicao_usuario/"); exit;
             }  
-        } else if ($email ==  $f['email']) {
+        } else {
             $hash = $f['senha'];
             if (password_verify($senha, $hash)) {
                 //Salva os dados na sessão
